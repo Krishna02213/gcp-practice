@@ -5,9 +5,10 @@ resource "google_cloud_run_v2_service" "app" {
   name     = "${var.name}-app"
   location = var.region
 
-  # Who can reach the service. For now: ALL (so we can test the run.app URL).
-  # In the load balancer step we'll change this to internal + LB only.
-  ingress = "INGRESS_TRAFFIC_ALL"
+  # Who can reach the service: only the load balancer (and internal VPC
+  # traffic). The public run.app URL is blocked, so all users must come
+  # through DNS -> LB.
+  ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
 
   deletion_protection = false # lets `terraform destroy` remove it
 
