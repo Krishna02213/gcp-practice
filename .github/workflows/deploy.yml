@@ -1,0 +1,54 @@
+# CI/CD: on every push to main that changes app/, build the Docker image,
+# push it to Artifact Registry, and deploy it to Cloud Run.
+
+name: Deploy app to Cloud Run
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch: # allows a manual run from the Actions tab
+
+env:
+  PROJECT_ID: gold-gadget-457322-s4
+  REGION: asia-south1
+  SERVICE: gcp-practice-app
+  IMAGE: asia-south1-docker.pkg.dev/gold-gadget-457322-s4/gcp-practice/app
+
+permissions:
+  contents: read
+  id-token: write # needed to get GitHub's OIDC token for keyless GCP login
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Log in to GCP (keyless, via Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOYER_SA }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Let Docker push to Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+
+      - name: Build and push image (tagged with the commit SHA)
+        run: |
+          docker build -t ${{ env.IMAGE }}:${{ github.sha }} ./app
+          docker push ${{ env.IMAGE }}:${{ github.sha }}
+
+      - name: Deploy to Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.SERVICE }}
+          region: ${{ env.REGION }}
+          image: ${{ env.IMAGE }}:${{ github.sha }}
