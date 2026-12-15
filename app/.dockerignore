@@ -1,3 +1,6 @@
+# Local packages: the image installs its own with npm ci
 node_modules
+# npm error logs
 npm-debug.log
+# macOS folder settings file
 .DS_Store

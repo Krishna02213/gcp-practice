@@ -1,13 +1,21 @@
 # Terraform
+# Downloaded provider plugins
 .terraform/
+# State files (can contain secrets)
 *.tfstate
+# State backups
 *.tfstate.*
+# Saved plan files
 *.tfplan
+# Terraform crash logs
 crash.log
+# Variable files (may contain secrets)
 *.tfvars
 
 # Node
+# Installed packages (recreate with npm ci)
 node_modules/
 
 # OS
+# macOS folder settings file
 .DS_Store

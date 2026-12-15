@@ -1,7 +1,9 @@
 # Turn on every GCP API this project needs.
 # A GCP service can't be used until its API is enabled in the project.
 
+# Local values: named constants usable anywhere in this Terraform folder
 locals {
+  # The list of API names to enable
   apis = [
     "compute.googleapis.com",              # VPC, subnets, load balancer
     "servicenetworking.googleapis.com",    # private IP link for Cloud SQL
@@ -20,9 +22,10 @@ locals {
   ]
 }
 
+# One resource that creates one "enabled API" per list entry
 resource "google_project_service" "apis" {
-  for_each = toset(local.apis)
+  for_each = toset(local.apis) # Loop: run once for every API in the list
 
-  service            = each.value
-  disable_on_destroy = false # keep APIs on after `terraform destroy`
+  service            = each.value # The API name for this loop turn
+  disable_on_destroy = false      # keep APIs on after `terraform destroy`
 }
