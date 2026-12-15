@@ -2,13 +2,12 @@
 # GitHub gives each workflow run a short-lived signed token (OIDC).
 # GCP trusts tokens from OUR repo only, and swaps them for temporary
 # GCP credentials — so no JSON key is ever stored in GitHub.
+# Apply first: artifact-registry/, iam/, cloudrun/.
 
 # 1. Identity pool — a container for external identities.
 resource "google_iam_workload_identity_pool" "github" {
   workload_identity_pool_id = "github-pool"    # Unique ID of the pool
   display_name              = "GitHub Actions" # Name shown in the console
-
-  depends_on = [google_project_service.apis] # Wait until the APIs are enabled
 }
 
 # 2. Provider — trusts GitHub's token issuer, only for our repo.
@@ -55,9 +54,9 @@ resource "google_service_account_iam_member" "deployer_wif" {
 # Push images to our Artifact Registry repo only.
 # An IAM rule attached to the image repository
 resource "google_artifact_registry_repository_iam_member" "deployer_push" {
-  location   = google_artifact_registry_repository.app.location # Region of the repository
-  repository = google_artifact_registry_repository.app.name     # Which repository the rule is for
-  role       = "roles/artifactregistry.writer"                  # Permission to upload and download images
+  location   = data.terraform_remote_state.artifact_registry.outputs.location      # Region of the repository
+  repository = data.terraform_remote_state.artifact_registry.outputs.repository_id # Which repository the rule is for
+  role       = "roles/artifactregistry.writer"                                     # Permission to upload and download images
   # Who gets it: the deployer account
   member = "serviceAccount:${google_service_account.deployer.email}"
 }
@@ -65,9 +64,9 @@ resource "google_artifact_registry_repository_iam_member" "deployer_push" {
 # Deploy new revisions to our Cloud Run service only.
 # An IAM rule attached to the Cloud Run service
 resource "google_cloud_run_v2_service_iam_member" "deployer_run" {
-  name     = google_cloud_run_v2_service.app.name     # Which service the rule is for
-  location = google_cloud_run_v2_service.app.location # Region of that service
-  role     = "roles/run.developer"                    # Permission to deploy and manage the service
+  name     = data.terraform_remote_state.cloudrun.outputs.service_name     # Which service the rule is for
+  location = data.terraform_remote_state.cloudrun.outputs.service_location # Region of that service
+  role     = "roles/run.developer"                                         # Permission to deploy and manage the service
   # Who gets it: the deployer account
   member = "serviceAccount:${google_service_account.deployer.email}"
 }
@@ -75,8 +74,8 @@ resource "google_cloud_run_v2_service_iam_member" "deployer_run" {
 # Allow the deployer to launch Cloud Run as the runtime SA.
 # An IAM rule attached to the runtime account
 resource "google_service_account_iam_member" "deployer_act_as_runtime" {
-  service_account_id = google_service_account.cloudrun.name # The account Cloud Run runs as
-  role               = "roles/iam.serviceAccountUser"       # Permission to attach this account to a service
+  service_account_id = data.terraform_remote_state.iam.outputs.cloudrun_sa_name # The account Cloud Run runs as
+  role               = "roles/iam.serviceAccountUser"                           # Permission to attach this account to a service
   # Who gets it: the deployer account
   member = "serviceAccount:${google_service_account.deployer.email}"
 }

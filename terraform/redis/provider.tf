@@ -1,4 +1,4 @@
-# Terraform + provider setup, and where state is stored.
+# Terraform + provider setup for the redis folder, and where its state is stored.
 
 # Settings for Terraform itself
 terraform {
@@ -11,17 +11,12 @@ terraform {
       source  = "hashicorp/google" # Where to download it from
       version = "~> 7.0"           # Any 7.x version
     }
-    # Plugin that generates random values (our DB password)
-    random = {
-      source  = "hashicorp/random" # Where to download it from
-      version = "~> 3.6"           # 3.6 or newer, but below 4.0
-    }
   }
 
-  # Remote state: stored in the GCS bucket we created by hand in Step 3.
+  # Remote state: same bucket for every folder, but a different prefix for each.
   backend "gcs" {
-    bucket = "gold-gadget-457322-s4-tfstate" # Bucket that holds the state file
-    prefix = "gcp-practice"                  # Folder inside the bucket
+    bucket = "gold-gadget-457322-s4-tfstate" # Bucket that holds all state files
+    prefix = "gcp-practice/redis"            # This folder's own state
   }
 }
 

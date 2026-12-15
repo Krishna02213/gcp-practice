@@ -1,12 +1,11 @@
 # Global HTTPS Load Balancer in front of Cloud Run.
 # Flow: DNS -> static IP -> forwarding rule -> HTTPS proxy (+SSL cert)
 #       -> URL map -> backend service -> serverless NEG -> Cloud Run
+# Apply first: cloudrun/.
 
 # 1. Static public IP — your domain's A record points here.
 resource "google_compute_global_address" "lb_ip" {
   name = "${var.name}-lb-ip" # Name of the IP: gcp-practice-lb-ip
-
-  depends_on = [google_project_service.apis] # Wait until the APIs are enabled
 }
 
 # 2. Serverless NEG — a "pointer" that tells the LB where Cloud Run is.
@@ -17,7 +16,7 @@ resource "google_compute_region_network_endpoint_group" "cloudrun_neg" {
 
   # The serverless product it points to
   cloud_run {
-    service = google_cloud_run_v2_service.app.name # Our Cloud Run service
+    service = data.terraform_remote_state.cloudrun.outputs.service_name # Our Cloud Run service
   }
 }
 

@@ -1,4 +1,5 @@
 # Cloud SQL: managed PostgreSQL, private IP only (inside our VPC).
+# Apply first: vpc/, secrets/.
 
 # The database server
 resource "google_sql_database_instance" "postgres" {
@@ -15,8 +16,8 @@ resource "google_sql_database_instance" "postgres" {
 
     # How the server can be reached
     ip_configuration {
-      ipv4_enabled    = false                         # NO public IP
-      private_network = google_compute_network.vpc.id # private IP in our VPC
+      ipv4_enabled    = false                                          # NO public IP
+      private_network = data.terraform_remote_state.vpc.outputs.vpc_id # private IP in our VPC
     }
 
     # Automatic backups
@@ -26,9 +27,6 @@ resource "google_sql_database_instance" "postgres" {
   }
 
   deletion_protection = false # lets `terraform destroy` remove it later
-
-  # The VPC ↔ Google peering must exist before a private IP can be assigned.
-  depends_on = [google_service_networking_connection.private_services]
 }
 
 # A database inside the instance.
@@ -37,15 +35,9 @@ resource "google_sql_database" "app" {
   instance = google_sql_database_instance.postgres.name # Server it lives on
 }
 
-# Random strong password for the app user.
-resource "random_password" "db" {
-  length  = 24    # 24 characters long
-  special = false # Letters and numbers only (avoids escaping problems)
-}
-
 # The DB user the app logs in as.
 resource "google_sql_user" "app" {
-  name     = "appuser"                                  # Login name
-  instance = google_sql_database_instance.postgres.name # Server the user belongs to
-  password = random_password.db.result                  # The random password generated above
+  name     = "appuser"                                               # Login name
+  instance = google_sql_database_instance.postgres.name              # Server the user belongs to
+  password = data.terraform_remote_state.secrets.outputs.db_password # The random password from secrets/
 }

@@ -1,4 +1,5 @@
 # Cloud Storage bucket: where the app uploads files.
+# Apply first: apis/.
 
 # Create one bucket
 resource "google_storage_bucket" "app_files" {

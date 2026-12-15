@@ -9,8 +9,10 @@
 
 ## Terraform structure (rule)
 
-- One separate `.tf` file per GCP service (e.g. `vpc.tf`, `sql.tf`, `redis.tf`, `gcs.tf`, `cloudrun.tf`, `lb.tf`, `artifact_registry.tf`, `iam.tf`).
-- Shared setup stays in `providers.tf`, `variables.tf`, `outputs.tf`.
+- One separate folder per GCP service inside `terraform/` (e.g. `vpc/`, `sql/`, `redis/`, `bucket/`, `cloudrun/`, `load-balancer/`, `iam/`).
+- Each folder has its own state: same GCS bucket, different `prefix` (`gcp-practice/<folder>`).
+- Each folder has `main.tf`, `provider.tf`, `variables.tf`, `outputs.tf`, plus `remote.tf` if it reads other folders' outputs (`terraform_remote_state`).
+- Run Terraform inside a service folder, never in `terraform/` itself.
 
 ## Teaching mode (rule)
 

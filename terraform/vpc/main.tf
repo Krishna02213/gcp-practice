@@ -1,12 +1,11 @@
 # Network: VPC, subnet in Mumbai, and the private link Google-managed
 # services (Cloud SQL, Redis) use to get private IPs inside our VPC.
+# Apply the apis/ folder before this one (the APIs must be enabled first).
 
 # 1. The VPC — our own private network in GCP.
 resource "google_compute_network" "vpc" {
   name                    = "${var.name}-vpc" # Network name: gcp-practice-vpc
   auto_create_subnetworks = false             # we create our own subnet below
-
-  depends_on = [google_project_service.apis] # Wait until the APIs are enabled
 }
 
 # 2. Subnet in asia-south1 (Mumbai). Cloud Run will get IPs from here.

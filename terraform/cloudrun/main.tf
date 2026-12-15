@@ -1,5 +1,6 @@
 # Cloud Run: runs our app container, connected to the VPC so it can
 # reach Cloud SQL and Redis on their private IPs.
+# Apply first: vpc/, artifact-registry/, bucket/, secrets/, sql/, redis/, iam/.
 
 # The Cloud Run service itself
 resource "google_cloud_run_v2_service" "app" {
@@ -15,8 +16,8 @@ resource "google_cloud_run_v2_service" "app" {
 
   # Template: settings used for every new revision (version) of the app
   template {
-    # Identity the app runs as (defined in iam.tf)
-    service_account = google_service_account.cloudrun.email
+    # Identity the app runs as (defined in iam/)
+    service_account = data.terraform_remote_state.iam.outputs.cloudrun_sa_email
 
     # Scaling policy
     scaling {
@@ -28,8 +29,8 @@ resource "google_cloud_run_v2_service" "app" {
     vpc_access {
       # Which network and subnet to attach to
       network_interfaces {
-        network    = google_compute_network.vpc.id       # Our VPC (defined in vpc.tf)
-        subnetwork = google_compute_subnetwork.subnet.id # Our subnet inside that VPC
+        network    = data.terraform_remote_state.vpc.outputs.vpc_id    # Our VPC (defined in vpc/)
+        subnetwork = data.terraform_remote_state.vpc.outputs.subnet_id # Our subnet inside that VPC
       }
       egress = "PRIVATE_RANGES_ONLY" # only private IPs (10.x) go via the VPC
     }
@@ -37,7 +38,7 @@ resource "google_cloud_run_v2_service" "app" {
     # The container that runs our app
     containers {
       # First image is pushed by hand; GitHub Actions updates it after this.
-      image = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.app.repository_id}/app:v1"
+      image = "${var.region}-docker.pkg.dev/${var.project_id}/${data.terraform_remote_state.artifact_registry.outputs.repository_id}/app:v1"
 
       # Port that Cloud Run sends requests to
       ports {
@@ -49,33 +50,33 @@ resource "google_cloud_run_v2_service" "app" {
       env {
         name = "DB_HOST" # Variable name the app reads
         # Private IP of the Cloud SQL instance
-        value = google_sql_database_instance.postgres.private_ip_address
+        value = data.terraform_remote_state.sql.outputs.private_ip
       }
       # Database name
       env {
-        name  = "DB_NAME"                    # Variable name the app reads
-        value = google_sql_database.app.name # Name of the database created in sql.tf
+        name  = "DB_NAME"                                       # Variable name the app reads
+        value = data.terraform_remote_state.sql.outputs.db_name # Name of the database created in sql/
       }
       # Database user
       env {
-        name  = "DB_USER"                # Variable name the app reads
-        value = google_sql_user.app.name # User created in sql.tf
+        name  = "DB_USER"                                       # Variable name the app reads
+        value = data.terraform_remote_state.sql.outputs.db_user # User created in sql/
       }
       # Redis address
       env {
-        name  = "REDIS_HOST"                     # Variable name the app reads
-        value = google_redis_instance.cache.host # Private IP of the Redis instance
+        name  = "REDIS_HOST"                                   # Variable name the app reads
+        value = data.terraform_remote_state.redis.outputs.host # Private IP of the Redis instance
       }
       # Redis port
       env {
         name = "REDIS_PORT" # Variable name the app reads
         # Port converted from number to text (env vars are text)
-        value = tostring(google_redis_instance.cache.port)
+        value = tostring(data.terraform_remote_state.redis.outputs.port)
       }
       # Storage bucket name
       env {
-        name  = "BUCKET_NAME"                        # Variable name the app reads
-        value = google_storage_bucket.app_files.name # Bucket created in gcs.tf
+        name  = "BUCKET_NAME"                                          # Variable name the app reads
+        value = data.terraform_remote_state.bucket.outputs.bucket_name # Bucket created in bucket/
       }
 
       # --- Secret (read from Secret Manager at startup) ---
@@ -86,8 +87,8 @@ resource "google_cloud_run_v2_service" "app" {
         value_source {
           # Point to a secret in Secret Manager
           secret_key_ref {
-            secret  = google_secret_manager_secret.db_password.secret_id # Which secret to read
-            version = "latest"                                           # Use the newest version of the secret
+            secret  = data.terraform_remote_state.secrets.outputs.db_password_secret_id # Which secret to read
+            version = "latest"                                                          # Use the newest version of the secret
           }
         }
       }
@@ -104,13 +105,6 @@ resource "google_cloud_run_v2_service" "app" {
       client_version,                  # Version of that tool
     ]
   }
-
-  # Create these first, or the app can't read its password at startup
-  depends_on = [
-    google_secret_manager_secret_version.db_password, # The password value must exist
-    # The app must have permission to read it
-    google_secret_manager_secret_iam_member.cloudrun_db_password,
-  ]
 }
 
 # Allow anyone to call the service (no Google login needed).
